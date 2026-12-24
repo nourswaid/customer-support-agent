@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Support Chat</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f3f5f9;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.chat-container {
+    width: 420px;
+    height: 650px;
+    max-height: 95vh;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.header {
+    background: #2563eb;
+    color: white;
+    padding: 22px;
+}
+
+.header h2 {
+    font-size: 20px;
+    margin-bottom: 5px;
+}
+
+.header p {
+    font-size: 13px;
+    opacity: 0.85;
+}
+
+.status {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: #4ade80;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.messages {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: #f9fafb;
+}
+
+.message {
+    max-width: 80%;
+    padding: 12px 15px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.bot {
+    background: #e5e7eb;
+    color: #1f2937;
+    align-self: flex-start;
+    border-bottom-left-radius: 3px;
+}
+
+.user {
+    background: #2563eb;
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 3px;
+}
+
+.typing {
+    color: #6b7280;
+    font-size: 13px;
+    padding: 0 20px 10px;
+    display: none;
+}
+
+.input-area {
+    display: flex;
+    padding: 15px;
+    gap: 10px;
+    border-top: 1px solid #eee;
+}
+
+.input-area input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    outline: none;
+    font-size: 14px;
+}
+
+.input-area input:focus {
+    border-color: #2563eb;
+}
+
+.input-area button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 0 20px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.input-area button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media(max-width: 480px) {
+    .chat-container {
+        width: 100%;
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="chat-container">
+
+    <div class="header">
+        <h2>Customer Support</h2>
+        <p><span class="status"></span> We're here to help!</p>
+    </div>
+
+    <div class="messages" id="messages">
+        <div class="message bot">
+            Hello! 👋 Welcome to customer support.
+            How can I help you today?
+        </div>
+    </div>
+
+    <div class="typing" id="typing">
+        Assistant is typing...
+    </div>
+
+    <div class="input-area">
+        <input
+            type="text"
+            id="userInput"
+            placeholder="Type your message..."
+            autocomplete="off"
+        >
+        <button id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+
+</div>
+
+<script>
+
+// Your n8n webhook
+const WEBHOOK_URL =
+"https://bats-balance-buccaneer.ngrok-free.dev/webhook-test/4ffd9be7-feb4-4f77-9b55-b8f04b2fe02f";
+
+// Generate or retrieve customer session ID
+let sessionId = localStorage.getItem("customerSessionId");
+
+if (!sessionId) {
+    sessionId = crypto.randomUUID();
+    localStorage.setItem("customerSessionId", sessionId);
+}
+
+console.log("Customer Session ID:", sessionId);
+
+// Elements
+const messages = document.getElementById("messages");
+const input = document.getElementById("userInput");
+const typing = document.getElementById("typing");
+const sendBtn = document.getElementById("sendBtn");
+
+// Display messages
+function addMessage(text, sender) {
+
+    const message = document.createElement("div");
+
+    message.classList.add("message", sender);
+    message.textContent = text;
+
+    messages.appendChild(message);
+    messages.scrollTop = messages.scrollHeight;
+}
+
+// Send message to n8n
+async function sendMessage() {
+
+    const userMessage = input.value.trim();
+
+    if (!userMessage) return;
+
+    addMessage(userMessage, "user");
+
+    input.value = "";
+    input.disabled = true;
+    sendBtn.disabled = true;
+    typing.style.display = "block";
+
+    try {
+
+        const response = await fetch(WEBHOOK_URL, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+
+                sessionId: sessionId,
+
+                chatInput: userMessage,
+
+                message: userMessage
+
+            })
+
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP Error: " + response.status);
+        }
+
+        const data = await response.json();
+
+        console.log("n8n Response:", data);
+
+        const botReply =
+            data.output ??
+            data.response ??
+            data.answer ??
+            data.text ??
+            data.message ??
+            "No response received.";
+
+        addMessage(
+            typeof botReply === "string"
+                ? botReply
+                : JSON.stringify(botReply),
+            "bot"
+        );
+
+    } catch (error) {
+
+        console.error("Chat error:", error);
+
+        addMessage(
+            "Sorry, something went wrong. Please try again.",
+            "bot"
+        );
+
+    } finally {
+
+        typing.style.display = "none";
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+
+    }
+}
+
+// Enter key support
+input.addEventListener("keydown", function(event) {
+
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+
+});
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Upload</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #f4f6f8;
+      color: #20242a;
+      font-family: Arial, sans-serif;
+    }
+    .card {
+      width: min(100%, 440px);
+      padding: 28px;
+      background: white;
+      border: 1px solid #e3e7eb;
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(20, 30, 45, .07);
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .subtitle { margin: 0 0 24px; color: #68717d; line-height: 1.5; }
+    .dropzone {
+      display: block;
+      padding: 28px 18px;
+      text-align: center;
+      border: 2px dashed #cbd3dc;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .dropzone:hover { border-color: #4778d0; background: #f8faff; }
+    .dropzone strong { display: block; margin-bottom: 7px; }
+    .dropzone small { color: #77818d; }
+    input[type="file"] { display: none; }
+    #fileName {
+      min-height: 20px;
+      margin: 14px 0;
+      color: #47515d;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      padding: 13px 16px;
+      background: #2563c9;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #1e53aa; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    #status {
+      display: none;
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #status.success { display: block; background: #edf8f0; color: #176b35; }
+    #status.error { display: block; background: #fff0f0; color: #a12626; }
+    #status.info { display: block; background: #eef4ff; color: #244f91; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Upload a PDF</h1>
+    <p class="subtitle">Choose a PDF document and send it to the n8n workflow.</p>
+
+    <label class="dropzone" for="pdfInput">
+      <strong>Choose a PDF file</strong>
+      <small>PDF files only</small>
+    </label>
+    <input id="pdfInput" type="file" accept="application/pdf,.pdf" />
+
+    <p id="fileName">No file selected</p>
+    <button id="uploadBtn" type="button" disabled>Upload PDF</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    const WEBHOOK_URL = "https://bats-balance-buccaneer.ngrok-free.dev/webhook-test/1058b19d-55b9-422d-a73e-0753d5684a5a";
+    const BINARY_FIELD_NAME = "file"; // Must match the binary field expected by your n8n workflow.
+
+    const pdfInput = document.getElementById("pdfInput");
+    const fileName = document.getElementById("fileName");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const statusBox = document.getElementById("status");
+
+    function showStatus(message, type) {
+      statusBox.textContent = message;
+      statusBox.className = type;
+    }
+
+    pdfInput.addEventListener("change", () => {
+      const file = pdfInput.files[0];
+      statusBox.className = "";
+      statusBox.textContent = "";
+
+      if (!file) {
+        fileName.textContent = "No file selected";
+        uploadBtn.disabled = true;
+        return;
+      }
+
+      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+        pdfInput.value = "";
+        fileName.textContent = "No file selected";
+        uploadBtn.disabled = true;
+        showStatus("Please select a PDF file.", "error");
+        return;
+      }
+
+      fileName.textContent = file.name;
+      uploadBtn.disabled = false;
+    });
+
+    uploadBtn.addEventListener("click", async () => {
+      const file = pdfInput.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append(BINARY_FIELD_NAME, file, file.name);
+
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = "Uploading...";
+      showStatus("Sending PDF to n8n...", "info");
+
+      try {
+        const response = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          body: formData
+        });
+
+        const responseText = await response.text();
+
+        if (!response.ok) {
+          throw new Error(`Webhook returned ${response.status}: ${responseText || response.statusText}`);
+        }
+
+        showStatus(
+          "PDF uploaded successfully.\n\n" + (responseText || "The webhook accepted the request."),
+          "success"
+        );
+      } catch (error) {
+        showStatus(
+          "Upload failed: " + error.message +
+          "\n\nCheck that the n8n test workflow is listening and that CORS allows this page's origin.",
+          "error"
+        );
+      } finally {
+        uploadBtn.disabled = !pdfInput.files.length;
+        uploadBtn.textContent = "Upload PDF";
+      }
+    });
+  </script>
+</body>
+</html>
