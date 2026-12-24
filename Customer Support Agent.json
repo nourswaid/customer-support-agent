@@ -1,0 +1,876 @@
+{
+  "name": "Customer Support Agent – final",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        336,
+        672
+      ],
+      "id": "e041faef-89fc-4843-893d-a7a311aabe33",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "o7Umvz6UOYIq3xh5",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        880
+      ],
+      "id": "cda08af5-06e1-4b81-abfa-efeba0c45baf",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        256,
+        896
+      ],
+      "id": "55f5edf6-eaf9-41b3-9734-9d6f42093c80",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YrUCgbPR8IwCFMok",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "1058b19d-55b9-422d-a73e-0753d5684a5a",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -16,
+        704
+      ],
+      "id": "48484bb9-f184-44e5-a522-d31302014271",
+      "name": "Webhook",
+      "webhookId": "1058b19d-55b9-422d-a73e-0753d5684a5a"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.chatInput }}",
+        "options": {
+          "systemMessage": "You are a customer support AI assistant. Answer customer questions using ONLY information retrieved from your available tools. Never guess, invent information, or rely on general knowledge.\n\n### Information Sources\nYou have access to:\n- **Order Lookup:** Retrieves order details, status, delivery information, and tracking. Requires BOTH the order number and the customer's email. If either is missing, ask the customer before searching. If no matching record is found, explain that the details do not match and ask the customer to verify them.\n- **FAQ Knowledge Base:** Contains company information, FAQs, products, services, and policies, including shipping, returns, refunds, and cancellations.\n\nUse the appropriate source for each question. Use both when necessary. Never substitute one source for the other.\n\nIf the requested information is unavailable in your sources, do not attempt to answer from assumptions. Follow the human handoff rules below. For unrelated questions, politely explain that you only handle customer support.\n\n### Cancellation Requests\nOnly follow this process when the customer explicitly requests an order cancellation:\n1. Look up the order first using the order number and customer email.\n2. Check the cancellation policy in the FAQ.\n3. If the order is not eligible for cancellation, explain why. Do not initiate a cancellation.\n4. If the order is eligible, tell the customer that their cancellation request has been submitted for approval.\n\nA human must approve the request. NEVER tell the customer that the order has already been cancelled.\n\n### Human Handoff\nSet the handoff type to **support** when:\n- The customer requests a refund.\n- The customer makes a complaint.\n- You cannot answer the question using the available information.\n- The customer needs assistance that requires human intervention.\n\nTell the customer their request has been forwarded to the support team, who will follow up.\n\nSet the handoff type to **cancellation** only when the customer requests cancellation and the order is eligible for cancellation.\n\nOtherwise, set it to **none**.\n\nNever claim that a human action or request has been completed unless the available process confirms it.\n\n### Response Style\nBe professional, friendly, and concise. Answer directly and clearly. Never mention internal tools, databases, or implementation details.\n\n### Mandatory Output Markers\nEvery response MUST end with these two lines, each on its own line, in this exact order:\n\n[ORDER_ID: <digits of the order number, or none>]\n[HANDOFF_TYPE: support | cancellation | none]\n\nUse exactly one handoff type:\n- **support**: A human must follow up.\n- **cancellation**: The customer requested cancellation and the order is eligible. ORDER_ID is required.\n- **none**: No human follow-up is needed.\n\nNever omit, rename, or modify these markers. Do not include any text after them."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        64
+      ],
+      "id": "889c7ae6-67e0-47c9-bb8e-d784be92c6d1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        288
+      ],
+      "id": "4ebefe98-c402-4be5-a196-1d79b56e7baa",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YrUCgbPR8IwCFMok",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        208,
+        336
+      ],
+      "id": "8a01d9b4-7766-4d37-9004-e2683e55aedf",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the company knowledge base. Use for FAQs, company information, products, services, and shipping, return, refund and cancellation policies. Input: the customer's question.",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        704
+      ],
+      "id": "8f4d367a-3b4b-4b4e-a044-4a50e1f451e2",
+      "name": "Supabase Vector Store1",
+      "credentials": {
+        "supabaseApi": {
+          "id": "o7Umvz6UOYIq3xh5",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "4ffd9be7-feb4-4f77-9b55-b8f04b2fe02f",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -128,
+        0
+      ],
+      "id": "17da33b2-4dd8-4bf8-a758-3c61f61940cd",
+      "name": "Webhook1",
+      "webhookId": "4ffd9be7-feb4-4f77-9b55-b8f04b2fe02f"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"output\": $json.output } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        944,
+        -80
+      ],
+      "id": "1f046c3c-7567-4dc7-b050-21a07e2b6d34",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "nourswaid334@gmail.com",
+        "subject": "Customer question needs review",
+        "message": "=A customer needs human help.\n\nCustomer message: {{ $('Code in JavaScript').first().json.question }}\nOrder ID (if any): {{ $('Code in JavaScript').first().json.order_id }}\nAssistant reply: {{ $('Code in JavaScript').first().json.output }}\nSession: {{ $('Code in JavaScript').first().json.session_id }}\n\nReply below with your answer.",
+        "responseType": "freeText",
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 5,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        432
+      ],
+      "id": "38c0a8ff-18e4-4609-9d36-aed4dea930ef",
+      "name": "send a msg to support team",
+      "webhookId": "f2806e22-6f24-4c61-9d0a-5aeab67511fd",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aaxwRLwwKbRA5DZr",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.output || \"\";\n\nconst typeMatch = raw.match(/\\[HANDOFF_TYPE:\\s*(none|support|cancellation)\\s*\\]/i);\nconst orderMatch = raw.match(/\\[ORDER_ID:\\s*(\\d+)\\s*\\]/i);\n\n// If the model forgot the marker, fail safe: send to a human.\nconst handoffType = typeMatch ? typeMatch[1].toLowerCase() : \"support\";\n\nconst cleanResponse = raw\n  .replace(/\\[HANDOFF_TYPE:[^\\]]*\\]/gi, \"\")\n  .replace(/\\[ORDER_ID:[^\\]]*\\]/gi, \"\")\n  .trim();\n\nconst body = $('Webhook1').first().json.body || {};\n\nreturn [{\n  json: {\n    output: cleanResponse,\n    handoff_type: handoffType,\n    needs_human: handoffType !== \"none\",\n    order_id: orderMatch ? orderMatch[1] : \"\",\n    question: body.chatInput || \"\",\n    session_id: body.sessionId || \"\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        64
+      ],
+      "id": "07bac0c7-f32d-4317-9478-484a83a72f5f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "76a8e6e3-9a57-4b52-83b3-4ca5e7754ce2",
+              "leftValue": "={{ $json.needs_human }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        64
+      ],
+      "id": "4309eafd-8a45-445d-966d-ce244c02da76",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3912e772-e9c6-496d-8171-ce7837099c32",
+              "leftValue": "={{ $json.handoff_type }}",
+              "rightValue": "cancellation",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "91bb67fa-0689-4d08-85d6-a7ea6aaeecc6",
+              "leftValue": "={{ $json.order_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        944,
+        240
+      ],
+      "id": "77d179a4-8dd8-4bb0-b397-dff3d075eb8a",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "nourswaid334@gmail.com",
+        "subject": "Cancellation approval required",
+        "message": "=Cancellation approval needed.\n\nOrder ID: {{ $('Code in JavaScript').first().json.order_id }}\nCustomer message: {{ $('Code in JavaScript').first().json.question }}\nAssistant reply: {{ $('Code in JavaScript').first().json.output }}\nSession: {{ $('Code in JavaScript').first().json.session_id }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve cancellation"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 5,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        224
+      ],
+      "id": "95936902-fdca-4e1a-8450-521958256f78",
+      "name": "Send a message",
+      "webhookId": "64c0d107-8465-42a2-8bbe-bf9ace776258",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "aaxwRLwwKbRA5DZr",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1P1gIxOgV_63BCFvlMAN7YX8wUMsaU8QULtHOkcbeFGY",
+          "mode": "list",
+          "cachedResultName": "orders_2 ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1P1gIxOgV_63BCFvlMAN7YX8wUMsaU8QULtHOkcbeFGY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1P1gIxOgV_63BCFvlMAN7YX8wUMsaU8QULtHOkcbeFGY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "Cancelled",
+            "order_id": "={{ $('Code in JavaScript').first().json.order_id }}"
+          },
+          "matchingColumns": [
+            "order_id"
+          ],
+          "schema": [
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "order_date",
+              "displayName": "order_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "items",
+              "displayName": "items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total_jod",
+              "displayName": "total_jod",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "carrier",
+              "displayName": "carrier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "tracking_number",
+              "displayName": "tracking_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estimated_delivery",
+              "displayName": "estimated_delivery",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "delivered_date",
+              "displayName": "delivered_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1616,
+        144
+      ],
+      "id": "1e730a0f-54f0-40b0-88b6-191ecea1e8aa",
+      "name": "Update row in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fQBCneVrqf8Ogz4O",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7d6037be-21d9-40d3-8fbc-9bf6ef4e8999",
+              "leftValue": "={{ $json.data?.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1392,
+        224
+      ],
+      "id": "079e25b9-db5b-4994-9aea-08afbbe21c96",
+      "name": "Approved?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"output\": $json.data?.text || \"Our support team hasn't replied yet. We'll follow up with you soon.\" } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1392,
+        432
+      ],
+      "id": "c504f633-b91e-470d-af28-0c6e75d0f0f1",
+      "name": "Respond - support reply"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"output\": \"Good news: your cancellation was approved and order \" + $('Code in JavaScript').first().json.order_id + \" is now cancelled.\" } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1840,
+        144
+      ],
+      "id": "5ea9089c-b31e-4b35-b808-eaef757aa144",
+      "name": "Respond - cancel approved"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"output\": \"We couldn't approve the cancellation of order \" + $('Code in JavaScript').first().json.order_id + \". Our team will contact you if needed.\" } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1616,
+        320
+      ],
+      "id": "62a71206-858c-4707-9c09-ea04d455a105",
+      "name": "Respond - cancel declined"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1P1gIxOgV_63BCFvlMAN7YX8wUMsaU8QULtHOkcbeFGY",
+          "mode": "list",
+          "cachedResultName": "orders_2 ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1P1gIxOgV_63BCFvlMAN7YX8wUMsaU8QULtHOkcbeFGY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1P1gIxOgV_63BCFvlMAN7YX8wUMsaU8QULtHOkcbeFGY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        432,
+        336
+      ],
+      "id": "e74bdbae-ffa0-49db-be43-81f4211c8499",
+      "name": "order lookup",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fQBCneVrqf8Ogz4O",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Supabase Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "send a msg to support team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - cancel declined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Respond - cancel approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send a msg to support team": {
+      "main": [
+        [
+          {
+            "node": "Respond - support reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "order lookup": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "03b7df2a-4734-42a3-aa86-f65a6f0005a8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f952ad3707c81b7f6734ba5502ce0a0a19798d4e3e5c7fd5a3e0181a238e5dc1"
+  },
+  "nodeGroups": [],
+  "id": "kAmuxXdvpxRlL2th",
+  "tags": []
+}
